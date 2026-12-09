@@ -407,8 +407,13 @@ release call, so a release is never partial.
   reached over D-Bus with pure-Rust `zbus`. `ring` compiles some C, hence `musl-tools` on the runner.
 - **Native runners, not cross-compilers** (`cross`, `zig`): each binary is run on its own OS
   before it is published. Only Intel macOS is cross-built, because GitHub's macOS runners are arm64.
-- **Pull requests build every target too** (without publishing), so a change that breaks one
-  platform's build is caught before it reaches `main`.
+- **One macOS job builds both macOS targets.** GitHub's hosted macOS runners are scarce: a job
+  can wait a long time for one, and is cancelled if none comes within 15 minutes, which fails
+  the release run. One job means one runner to wait for instead of two.
+- **Pull requests build the Linux and Windows targets too** (without publishing), so a change
+  that breaks one of those builds is caught before it reaches `main`. They skip the macOS
+  release builds, again to save macOS runners: CI's macOS test job already compiles and tests
+  `bb` there, and the release still builds and checks both macOS targets before publishing.
 - **Homebrew** (`pallewela/tap/bb`) covers macOS and Linux, arm64 and x86_64: the release sends
   each archive's SHA256 to the tap, whose workflow rewrites `Formula/bb.rb` with one URL per
   platform.
