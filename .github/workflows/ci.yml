@@ -7,9 +7,11 @@ name: CI
 #   clippy cargo clippy --all-targets, warnings are errors
 #   fmt    cargo fmt --check, per rustfmt.toml
 #   deny   cargo deny --locked check (advisories, licenses, bans, sources; see deny.toml)
-#   build  pull requests only: every release target via build.yml, so a PR that would break
-#          a release fails before it is merged. Pushes to main skip it here: the release
-#          workflow builds them (with the real version) right after this run succeeds.
+#   build  pull requests only: the Linux and Windows release targets via build.yml, so a PR
+#          that would break a release fails before it is merged. The macOS targets are left to
+#          the release (hosted macOS runners are scarce; the macOS test job covers compiling
+#          there). Pushes to main skip it here: the release workflow builds every target (with
+#          the real version) right after this run succeeds.
 #   release  pushes and manual runs on main only, after test, clippy, fmt and deny pass:
 #          calls release.yml on the commit this run tested, which decides whether to publish.
 #          It is the only job with write access; pull requests never run it.
