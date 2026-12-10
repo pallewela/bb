@@ -6,6 +6,16 @@ releases are tagged `vX.Y.Z` and published on
 [GitHub](https://github.com/pallewela/bb/releases). After each release, CI opens a PR
 that updates this file; to regenerate it by hand, run `git cliff -o CHANGELOG.md`.
 
+## [0.2.14](https://github.com/pallewela/bb/releases/tag/v0.2.14) - 2026-12-09
+
+### Bug fixes
+
+- **deps:** update yanked and vulnerable crates in Cargo.lock ([#66](https://github.com/pallewela/bb/pull/66)) ([fc269b8](https://github.com/pallewela/bb/commit/fc269b80d406315706c6032d8e98e9340c92e32b))
+
+### Build and CI
+
+- **deps:** bump the actions-minor-patch group across 1 directory with 6 updates ([#65](https://github.com/pallewela/bb/pull/65)) ([a335492](https://github.com/pallewela/bb/commit/a335492a917cd0372d96d892c540523224685473))
+
 ## [0.2.13](https://github.com/pallewela/bb/releases/tag/v0.2.13) - 2026-11-26
 
 ### Features
