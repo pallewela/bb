@@ -6,6 +6,12 @@ releases are tagged `vX.Y.Z` and published on
 [GitHub](https://github.com/pallewela/bb/releases). After each release, CI opens a PR
 that updates this file; to regenerate it by hand, run `git cliff -o CHANGELOG.md`.
 
+## [0.2.15](https://github.com/pallewela/bb/releases/tag/v0.2.15) - 2026-12-10
+
+### Dependencies
+
+- **deps:** bump the cargo-minor-patch group across 1 directory with 3 updates ([#67](https://github.com/pallewela/bb/pull/67)) ([b7876f4](https://github.com/pallewela/bb/commit/b7876f482083d4718db5055f2c422b42faa5fc04))
+
 ## [0.2.14](https://github.com/pallewela/bb/releases/tag/v0.2.14) - 2026-12-09
 
 ### Bug fixes
