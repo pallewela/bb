@@ -1,7 +1,8 @@
 name: CI
 
-# Every push to main and every pull request:
-#   test   build + cargo test on macOS, Linux and Windows, run under cargo-llvm-cov; each OS
+# On pushes to main and pull requests:
+#   changes  skip CI for changelog-only PRs and changelog-only pushes marked [skip release]
+#   test   build and test on macOS, Linux and Windows under cargo-llvm-cov; each OS
 #          uploads its lcov.info to Codecov (CODECOV_TOKEN secret, one flag per OS), and Codecov
 #          merges the three so platform-specific code is measured on its own platform
 #   clippy cargo clippy --all-targets, warnings are errors
@@ -35,10 +36,56 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
-  # The macOS name is a required status check (ruleset "Protect main"); keep the names stable.
+  changes:
+    name: Check changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      skip_ci: ${{ steps.diff.outputs.skip_ci }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for a changelog-only change
+        if: github.event_name != 'workflow_dispatch'
+        id: diff
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            # Compare the merge commit being tested with its base parent.
+            base=HEAD^1
+          else
+            base=$BEFORE
+            # Match release.yml's check of the head commit subject.
+            subject=$(git log -1 --format=%s)
+            if ! grep -qiF '[skip release]' <<< "$subject"; then
+              exit 0
+            fi
+          fi
+
+          # Disable rename detection so moves to or from CHANGELOG.md include both paths.
+          # Run CI on an unavailable base (for example, the first push to a branch).
+          if files=$(git diff --name-only --no-renames "$base" HEAD --) &&
+             [[ "$files" == CHANGELOG.md ]]; then
+            echo "skip_ci=true" >> "$GITHUB_OUTPUT"
+            echo "Only CHANGELOG.md changed."
+          fi
+
+  # The "Protect main" ruleset requires all three names. On a changelog-only PR, expand
+  # the matrix so all three checks report, but use Ubuntu and skip the Rust steps.
   test:
     name: Build & Test (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    needs: changes
+    if: github.event_name == 'pull_request' || needs.changes.outputs.skip_ci != 'true'
+    runs-on: ${{ needs.changes.outputs.skip_ci == 'true' && 'ubuntu-latest' || matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -48,28 +95,35 @@ jobs:
           - { name: Linux x86_64, os: ubuntu-latest, flag: linux }
           - { name: Windows x86_64, os: windows-latest, flag: windows }
     steps:
+      - name: Report changelog-only check
+        if: needs.changes.outputs.skip_ci == 'true'
+        run: echo "Only CHANGELOG.md changed."
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: needs.changes.outputs.skip_ci != 'true'
 
       - name: Install Rust toolchain
+        if: needs.changes.outputs.skip_ci != 'true'
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8  # stable
         with:
           components: llvm-tools-preview
 
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266  # v2
+        if: needs.changes.outputs.skip_ci != 'true'
 
       - name: Install cargo-llvm-cov
+        if: needs.changes.outputs.skip_ci != 'true'
         uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579  # v2.91.0
         with:
           tool: cargo-llvm-cov
 
-      - name: Build
-        run: cargo build --all-targets --locked
-
       - name: Test with coverage
-        run: cargo llvm-cov --locked --lcov --output-path lcov.info
+        if: needs.changes.outputs.skip_ci != 'true'
+        run: cargo llvm-cov --all-targets --locked --lcov --output-path lcov.info
 
       # Without CODECOV_TOKEN (e.g. fork pull requests) the upload may fail; that never fails CI.
       - name: Upload coverage to Codecov
+        if: needs.changes.outputs.skip_ci != 'true'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -81,6 +135,8 @@ jobs:
   # Clippy on all targets (bin and tests); any warning fails the job.
   clippy:
     name: Clippy
+    needs: changes
+    if: needs.changes.outputs.skip_ci != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -99,6 +155,8 @@ jobs:
   # Formatting per rustfmt.toml; no build needed.
   fmt:
     name: Rustfmt
+    needs: changes
+    if: needs.changes.outputs.skip_ci != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -115,6 +173,8 @@ jobs:
   # RustSec advisories, license allow-list, bans and sources, per deny.toml (all release targets).
   deny:
     name: Dependency checks
+    needs: changes
+    if: needs.changes.outputs.skip_ci != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -128,8 +188,8 @@ jobs:
 
   build:
     name: Build
-    needs: test
-    if: github.event_name == 'pull_request'
+    needs: [changes, test]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.skip_ci != 'true'
     uses: ./.github/workflows/build.yml   # version: Cargo.toml's
 
   # Releases run here, in the same run, instead of from a workflow_run trigger in release.yml:
