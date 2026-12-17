@@ -7,8 +7,10 @@ name: CodeQL
 on:
   push:
     branches: [main]
+    paths-ignore: [CHANGELOG.md]
   pull_request:
     branches: [main]
+    paths-ignore: [CHANGELOG.md]
   schedule:
     - cron: '27 4 * * 1' # weekly, Monday 04:27 UTC
   workflow_dispatch:
